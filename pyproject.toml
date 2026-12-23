@@ -1,0 +1,84 @@
+[project]
+name = "proxia"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "adaptix>=3.0.0b13",
+    "aiosqlite>=0.20.0",
+    "anysqlite>=0.0.5",
+    "cachetools>=8.0.5",
+    "dature>=1.8.0",
+    "dishka>=1.10.1",
+    "fastapi>=0.168.4",
+    "maxminddb>=3.3.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.5",
+    "sqlalchemy[asyncio]>=2.0.0",
+    "stamina>=26.2.0",
+    "structlog>=25.2.0",
+    "tomli-w>=1.2.0",
+    "uvicorn>=0.58.0",
+    "yarl>=1.25.1",
+    "zapros[caching,socks]>=0.29.0",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+    "ty",
+    "types-pyyaml>=6.0.12.20261220",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 120
+src = ["src"]
+
+[tool.ruff.format]
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "D",
+    "ANN",
+    "PLR09",
+    "COM812",
+    "TC001",
+    "TC002",
+    "TC003",
+    "ERA001",
+    "T201",
+    "RUF059",
+    "BLE001",
+    "RUF001",
+    "RUF003",
+    "TRY003",
+    "EM101",
+    "RUF002",
+    "EM102",
+    "FBT001",
+    "FBT002",
+    "TD002",
+    "FIX002",
+    "PGH003",
+    "C901",
+    "TD003",
+    "PLR2004",
+    "N806",
+    "E501",
+    "N815",
+    "CPY001",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*" = ["INP001", "PLR2004", "S101", "TID252", "S106", "S105"]
