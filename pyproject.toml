@@ -10,6 +10,7 @@ dependencies = [
     "dature>=1.8.0",
     "dishka>=1.10.1",
     "fastapi>=0.168.4",
+    "hishel>=2.1.0",
     "maxminddb>=3.3.0",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.5",
