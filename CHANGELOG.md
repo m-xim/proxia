@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/m-xim/proxia/compare/proxia-v0.1.0...proxia-v0.1.1) (2026-12-24)
+
+
+### Features
+
+* **api:** add /v1/clash.yaml subscription endpoint ([22b4979](https://github.com/m-xim/proxia/commit/22b49798517896f239ca58e21c31ae4e0425ca9bbbded64794d32b97537dfa5d))
+
 ## [0.1.0](https://github.com/m-xim/proxia/compare/proxia-v0.1.0...proxia-v0.1.0) (2026-12-24)
 
 
