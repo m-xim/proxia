@@ -2,12 +2,13 @@ import asyncio
 from typing import Annotated
 
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
 
-from proxia.api.mihomo import MihomoProvider, YamlResponse, build_mihomo_provider
+from proxia.api.mihomo import MihomoProvider, YamlResponse, build_clash_subscription, build_mihomo_provider
 from proxia.api.schemas import (
     NO_STORE_HEADERS,
     ApiError,
+    CountryProfileQuery,
     ErrorResponse,
     FeedbackOutcome,
     FeedbackRequest,
@@ -19,6 +20,7 @@ from proxia.api.schemas import (
 )
 from proxia.api.service import ProxyService
 from proxia.gateway.controller import MihomoController, providers_for_entries
+from proxia.settings import UpdaterSettings
 
 router = APIRouter(route_class=DishkaRoute)
 
@@ -116,6 +118,47 @@ async def get_mihomo_provider(
         )
     response.headers["Cache-Control"] = NO_STORE_HEADERS["Cache-Control"]
     return build_mihomo_provider(entries, country=country, profile=query.profile)
+
+
+@router.get(
+    "/v1/clash.yaml",
+    response_class=YamlResponse,
+    summary="Get Clash / FlClash subscription YAML",
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "description": "Invalid parameters",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}},
+        },
+    },
+)
+async def get_clash_subscription(
+    query: Annotated[CountryProfileQuery, Query()],
+    request: Request,
+    response: Response,
+    service: FromDishka[ProxyService],
+    settings: FromDishka[UpdaterSettings],
+) -> dict[str, object]:
+    country = query.country or service.countries[0]
+    if country not in service.countries:
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            error="country_not_allowed",
+            country=country,
+            countries=list(service.countries),
+        )
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+    netloc = (
+        request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc)).split(",")[0].strip()
+    )
+    hostname = netloc.split(":", 1)[0]
+    response.headers["Cache-Control"] = NO_STORE_HEADERS["Cache-Control"]
+    return build_clash_subscription(
+        base_url=f"{scheme}://{netloc}",
+        host=hostname,
+        token=settings.api.token,
+        country=country,
+        health_url=settings.gateway.health_url,
+    )
 
 
 def domain_matches(conn_host: str, target_domain: str) -> bool:
