@@ -1,0 +1,106 @@
+"""ASN/org heuristics."""
+
+import re
+
+HOSTING_PATTERNS = (
+    r"\bhosting\b",
+    r"\bhost(?:er|ing)?\b",
+    r"\bdatacenter\b",
+    r"\bdata[- ]?cent(?:er|re)\b",
+    r"\bcloud\b",
+    r"\bvps\b",
+    r"\bvds\b",
+    r"\bservers?\b",
+    r"\bdedicated\b",
+    r"\bcolocation\b",
+    r"\bdigitalocean\b",
+    r"\bhetzner\b",
+    r"\bovh\b",
+    r"\blinode\b",
+    r"\bvultr\b",
+    r"\bcontabo\b",
+    r"\bleaseweb\b",
+    r"\bscaleway\b",
+    r"\bupcloud\b",
+    r"\bamazon\b",
+    r"\baws\b",
+    r"\bgoogle\b",
+    r"\bmicrosoft\b",
+    r"\bazure\b",
+    r"\boracle\b",
+    r"\balibaba\b",
+    r"\btencent\b",
+    r"\bhuawei\b",
+    r"\bcloudflare\b",
+    r"\bakamai\b",
+    r"\bfastly\b",
+    r"\brackspace\b",
+    r"\bsoftlayer\b",
+    r"\bchoopa\b",
+    r"\bpsychz\b",
+    r"\bfrantech\b",
+    r"\bbuyvm\b",
+    r"\bkamatera\b",
+    r"\bselectel\b",
+    r"\btimeweb\b",
+    r"\bbeget\b",
+    r"\bvscale\b",
+    r"\baeza\b",
+    r"\bfirstbyte\b",
+    r"\bihor\b",
+    r"\bm247\b",
+    r"\bgcore\b",
+    r"\bnetangels\b",
+    r"\brusonyx\b",
+    r"\bsprintbox\b",
+)
+MOBILE_PATTERNS = (
+    r"\bmobile\b",
+    r"\bmobil\b",
+    r"\bcellular\b",
+    r"\bwireless\b",
+    r"\blte\b",
+    r"\bgsm\b",
+    r"\bgprs\b",
+    r"\bumts\b",
+    r"\bcdma\b",
+    r"\b[345]g\b",
+    r"\bmts\b",
+    r"\bmegafon\b",
+    r"\bмегафон\b",
+    r"\bbeeline\b",
+    r"\bбилайн\b",
+    r"\bvimpelcom\b",
+    r"\bвымпелком\b",
+    r"\btele2\b",
+    r"\bt2\s*mobile\b",
+    r"\byota\b",
+    r"\btinkoff\s*mobile\b",
+    r"\bsbermobile\b",
+    r"\bsber\s*mobile\b",
+    r"\brostelecom\s*mobile\b",
+    r"\bmotiv\b",
+    r"\bvodafone\b",
+    r"\bt-?mobile\b",
+    r"\bverizon\s*wireless\b",
+    r"\bat&t\s*mobility\b",
+    r"\btelefonica\b",
+    r"\bmovistar\b",
+    r"\bdocomo\b",
+    r"\bsoftbank\s*mobile\b",
+    r"\bairtel\b",
+    r"\breliance\s*jio\b",
+    r"\bturkcell\b",
+)
+HOSTING_RE = re.compile("|".join(HOSTING_PATTERNS), re.IGNORECASE)
+MOBILE_RE = re.compile("|".join(MOBILE_PATTERNS), re.IGNORECASE)
+
+
+def classify_hosting(*fields: str) -> bool:
+    text = " ".join(field for field in fields if field)
+    return bool(HOSTING_RE.search(text))
+
+
+def classify_mobile(*fields: str) -> bool:
+    text = " ".join(field for field in fields if field)
+    return bool(MOBILE_RE.search(text))
