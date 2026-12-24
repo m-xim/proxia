@@ -1,0 +1,97 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  proxia:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    labels:
+      - traefik.enable=false
+    networks:
+      - proxia-access
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PROXIA_API_TOKEN: ${PROXIA_API_TOKEN:?set PROXIA_API_TOKEN in .env}
+      PROXIA_GATEWAY_PASSWORD: ${PROXIA_GATEWAY_PASSWORD:?set PROXIA_GATEWAY_PASSWORD in .env}
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 512M
+    logging: *default-logging
+    volumes:
+      - proxia-checker-cache:/var/cache/proxia
+      - proxia-gateway-config:/var/cache/proxia/gateway
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, urllib.request; req = urllib.request.Request(f'http://127.0.0.1:{os.environ.get(\"PROXIA_API_PORT\", 8080)}/healthz', headers={'Authorization': f'Bearer {os.environ[\"PROXIA_API_TOKEN\"]}'}); urllib.request.urlopen(req, timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+    ports:
+      # Loopback only; mihomo connects to proxia:8080 over docker network.
+      - "127.0.0.1:${PROXIA_API_PORT:-8080}:${PROXIA_API_PORT:-8080}"
+
+  mihomo:
+    image: metacubex/mihomo:v1.19.35@sha256:7f176a7a6d3f7b6a96aef3c3c811962c58e95e2508f30f6d5fc4a1d9f5936c40
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 10s
+    depends_on:
+      proxia:
+        condition: service_started
+    labels:
+      - traefik.enable=false
+    networks:
+      - proxia-access
+    command: ["-d", "/root/.config/mihomo", "-f", "/etc/proxia/config.yaml"]
+    volumes:
+      - proxia-gateway-config:/etc/proxia:ro
+      - proxia-mihomo-cache:/root/.config/mihomo/proxies
+    environment:
+      PROXIA_GATEWAY_CONTROLLER_SECRET: ${PROXIA_GATEWAY_CONTROLLER_SECRET:-}
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 256M
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:${PROXIA_GATEWAY_PORT:-7890}:7890"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null --header=\"Authorization: Bearer $${PROXIA_GATEWAY_CONTROLLER_SECRET:-}\" http://127.0.0.1:9090/version || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  proxia-access:
+    name: proxia-access
+
+volumes:
+  proxia-checker-cache:
+  proxia-gateway-config:
+  proxia-mihomo-cache:
