@@ -2,7 +2,7 @@
 
 FROM ghcr.io/monosans/proxy-scraper-checker:c3201383e0bdd4af2a8afea62e06033560bbd549@sha256:bd5da4e56472f25c3ce39f23ec952f467b76a183737d978539f7e418da530648 AS checker
 
-FROM ghcr.io/astral-sh/uv:latest AS uv
+FROM ghcr.io/astral-sh/uv:0.13.12 AS uv
 
 FROM python:3.15-slim AS builder
 
@@ -29,6 +29,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PROXIA_CHECKER_BINARY=/usr/local/bin/proxy-scraper-checker \
     PATH="/app/.venv/bin:$PATH"
 
+# hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
