@@ -45,3 +45,11 @@ just run         # python -m proxia
 # or
 just up          # docker compose up -d --build
 ```
+
+## Pull Requests & Releases
+
+Versioning and `CHANGELOG.md` are automated with Release Please:
+
+- Do not manually edit `version` in `pyproject.toml` or `CHANGELOG.md`.
+- Name Pull Requests using [Conventional Commits](https://www.conventionalcommits.org/) (e.g., `feat: ...`, `fix: ...`, `docs: ...`, `refactor: ...`, `chore: ...`). Use `feat!: ...` for breaking changes.
+- Run `just check` before opening a PR.
