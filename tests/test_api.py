@@ -735,3 +735,25 @@ async def test_api_filters_by_anonymity() -> None:
         missing = await client.get("/v1/proxy", params={"anonymity": "transparent"})
         assert missing.status_code == 503
         assert missing.json()["anonymity"] == "transparent"
+
+
+@pytest.mark.asyncio
+async def test_clash_subscription_returns_full_flclash_config() -> None:
+    pool = make_pool(make_validated(PROXY_A, 50.0))
+    async with api_client(make_app(pool)) as client:
+        response = await client.get(
+            "/v1/clash.yaml",
+            headers={"X-Forwarded-Proto": "https", "X-Forwarded-Host": "proxy.blackat.pro"},
+        )
+
+    assert response.status_code == 200
+    parsed = yaml.safe_load(response.text)
+    assert "proxia-ru-best" in parsed["proxy-providers"]
+    assert "proxia-ru-consumer" in parsed["proxy-providers"]
+    assert "proxia-ru-socks5" in parsed["proxy-providers"]
+    assert (
+        parsed["proxy-providers"]["proxia-ru-best"]["url"]
+        == "https://proxy.blackat.pro/v1/mihomo.yaml?country=RU&profile=best"
+    )
+    assert parsed["proxy-providers"]["proxia-ru-best"]["header"] == {"Authorization": [f"Bearer {TEST_API_TOKEN}"]}
+    assert parsed["rules"] == ["DOMAIN,proxy.blackat.pro,DIRECT", "MATCH,Proxia"]

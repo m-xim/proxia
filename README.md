@@ -43,6 +43,9 @@ curl -H "Authorization: Bearer change-me" \
 # Fetch a Clash/Mihomo proxy-provider YAML
 curl -H "Authorization: Bearer change-me" \
   "http://127.0.0.1:8080/v1/mihomo.yaml?country=RU&profile=residential"
+
+# Import full FlClash / Clash Meta subscription by URL:
+# https://<your-domain>/v1/clash.yaml?token=<PROXIA_API_TOKEN>
 ```
 
 ## Customize
