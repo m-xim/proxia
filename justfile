@@ -4,7 +4,11 @@ _default:
     @just --list --unsorted
 
 install:
-    uv sync
+    uv sync --locked --dev
+
+update:
+    uv lock --upgrade
+    uv sync --dev
 
 format:
     uv run ruff format
@@ -14,6 +18,10 @@ lint:
     uv run ruff check
     uv run ruff format --check
 
+docker-lint:
+    docker compose -f docker-compose.yml config --quiet
+    if command -v hadolint >/dev/null; then hadolint Dockerfile; else docker run --rm -i hadolint/hadolint < Dockerfile; fi
+
 type-check:
     uv run ty check src/
 
@@ -21,6 +29,8 @@ test *args:
     uv run pytest {{args}}
 
 check: lint type-check test
+
+all: update check docker-lint
 
 run:
     uv run python -m proxia

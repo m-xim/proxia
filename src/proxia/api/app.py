@@ -47,9 +47,13 @@ async def handle_validation_error(_request: Request, exc: RequestValidationError
         field = loc[-1] if loc else None
         raw_input = str(error.get("input", ""))
         if field == "profile":
-            return error_response(status.HTTP_400_BAD_REQUEST, ErrorResponse(error="invalid_profile", profile=raw_input))
+            return error_response(
+                status.HTTP_400_BAD_REQUEST, ErrorResponse(error="invalid_profile", profile=raw_input)
+            )
         if field == "protocol":
-            return error_response(status.HTTP_400_BAD_REQUEST, ErrorResponse(error="invalid_protocol", protocol=raw_input))
+            return error_response(
+                status.HTTP_400_BAD_REQUEST, ErrorResponse(error="invalid_protocol", protocol=raw_input)
+            )
     return error_response(status.HTTP_400_BAD_REQUEST, ErrorResponse(error="invalid_request"))
 
 

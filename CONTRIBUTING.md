@@ -21,10 +21,13 @@ just check
 Or run individual commands:
 
 ```bash
-just format      # ruff format + ruff check --fix
-just lint        # ruff check + ruff format --check
-just type-check  # ty check src/
-just test        # pytest
+just update       # upgrade & sync dependencies (uv.lock + .venv)
+just format       # ruff format + ruff check --fix
+just lint         # ruff check + ruff format --check
+just type-check   # ty check src/
+just test         # pytest
+just docker-lint  # docker compose config + hadolint Dockerfile
+just all          # update deps + run all checks, docker-lint, and tests
 ```
 
 Without `just`:
@@ -34,6 +37,8 @@ uv run ruff check
 uv run ruff format --check
 uv run ty check src/
 uv run pytest
+docker compose -f docker-compose.yml config --quiet
+hadolint Dockerfile
 ```
 
 ## Running Locally

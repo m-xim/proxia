@@ -165,7 +165,9 @@ class ProxyStorage:
             await session.execute(missing_stmt)
 
             if live_by_key:
-                existing = {row.proxy_key: row for row in (await session.execute(select(ProxyHistoryRow))).scalars().all()}
+                existing = {
+                    row.proxy_key: row for row in (await session.execute(select(ProxyHistoryRow))).scalars().all()
+                }
                 for key, entry in live_by_key.items():
                     row = existing.get(key)
                     if row is None:
