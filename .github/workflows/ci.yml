@@ -43,4 +43,7 @@ jobs:
           dockerfile: Dockerfile
 
       - name: Validate docker-compose.yml
+        env:
+          PROXIA_API_TOKEN: ci-dummy-token
+          PROXIA_GATEWAY_PASSWORD: ci-dummy-password
         run: docker compose -f docker-compose.yml config --quiet

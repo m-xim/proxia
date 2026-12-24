@@ -19,7 +19,7 @@ lint:
     uv run ruff format --check
 
 docker-lint:
-    docker compose -f docker-compose.yml config --quiet
+    PROXIA_API_TOKEN="${PROXIA_API_TOKEN:-ci-dummy-token}" PROXIA_GATEWAY_PASSWORD="${PROXIA_GATEWAY_PASSWORD:-ci-dummy-password}" docker compose -f docker-compose.yml config --quiet
     if command -v hadolint >/dev/null; then hadolint Dockerfile; else docker run --rm -i hadolint/hadolint < Dockerfile; fi
 
 type-check:
