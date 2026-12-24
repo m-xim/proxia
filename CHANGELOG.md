@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/m-xim/proxia/compare/proxia-v0.1.2...proxia-v0.1.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **gateway:** tests ([8d49ded](https://github.com/m-xim/proxia/commit/8d49ded1c14d2518ef530d2e37ced210b2dc6791baf5d4c7c509a0da3d19e47e))
+
 ## [0.1.2](https://github.com/m-xim/proxia/compare/proxia-v0.1.1...proxia-v0.1.2) (2026-12-24)
 
 
