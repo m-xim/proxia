@@ -1,0 +1,29 @@
+# Changelog
+
+## [0.1.0](https://github.com/m-xim/proxia/compare/proxia-v0.1.0...proxia-v0.1.0) (2026-12-24)
+
+
+### Features
+
+* add core models, settings, pool, and utilities ([fed1e6d](https://github.com/m-xim/proxia/commit/fed1e6dd7f498da3c6def05dbaddc697f6edd3d69ae034283e6ad27981069cc5))
+* add updater, DI container, and application entrypoint ([02426c6](https://github.com/m-xim/proxia/commit/02426c6200c05f19fa6bd5cd59ffe8f5831d7057873e067cdb3088239381ea56))
+* **api:** add FastAPI proxy service, validation, and routes ([e799795](https://github.com/m-xim/proxia/commit/e799795133c2de14f898b4a2776d9c307c56e26816766eaf931b056ee5434134))
+* **classification:** add MMDB and heuristic proxy classifier ([f97849c](https://github.com/m-xim/proxia/commit/f97849c6424f298b3e5dfa8bb8e5fed1ea90e0fcfddd3643c2adaf596ac4bcfa))
+* **gateway:** add Mihomo gateway config generator and controller ([4cb153a](https://github.com/m-xim/proxia/commit/4cb153a5d03da5fdefafc06de7f3d00d481decc79f39050cfdfbf22384e40f98))
+* **sources:** add proxy source adapters and feeds ([07a3b49](https://github.com/m-xim/proxia/commit/07a3b49904fa22749ed05a5757026bcf3be729ccadb9a13a167a48d22abf9e44))
+* **storage:** add SQLite proxy history and pool snapshot repository ([1fe6c90](https://github.com/m-xim/proxia/commit/1fe6c90cab75467a814a76bf4f30ae2b885fff7f921f7f4ed19c2d2e5996b3cd))
+
+
+### Documentation
+
+* generate secrets with openssl in README ([f7b5a6d](https://github.com/m-xim/proxia/commit/f7b5a6d9d9f60c6f5d19813b6fcfb7f2894a385350dbf16abcddfc08387e6c3d))
+
+
+### Build System
+
+* pin uv image and ignore ca-certificates DL3008 ([80093a7](https://github.com/m-xim/proxia/commit/80093a7adf290bde66d559f04d60692478024c034e5af7c25c9922e9cf4ebc8f))
+
+
+### Continuous Integration
+
+* integrate just, hadolint, and compose validation ([4d0be8d](https://github.com/m-xim/proxia/commit/4d0be8dcc7efcd740a330029d94cfc57688a3393644107a9b85a7a7b53d4026d))
