@@ -5,9 +5,9 @@ Shared free proxy pool with country/profile routing over HTTP API and a built-in
 ## Start
 
 ```bash
-cat <<'EOF' > .env
-PROXIA_API_TOKEN=change-me
-PROXIA_GATEWAY_PASSWORD=change-me
+cat <<EOF > .env
+PROXIA_API_TOKEN=$(openssl rand -hex 32)
+PROXIA_GATEWAY_PASSWORD=$(openssl rand -hex 32)
 PROXIA_COUNTRIES=RU
 EOF
 chmod 600 .env
