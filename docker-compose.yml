@@ -11,8 +11,6 @@ services:
       dockerfile: Dockerfile
     init: true
     restart: unless-stopped
-    labels:
-      - traefik.enable=false
     networks:
       - proxia-access
     env_file:
