@@ -220,7 +220,7 @@ def test_compose_mounts_generated_gateway_config_and_limits_host_ports_to_loopba
     assert "proxia-gateway-config:/etc/proxia:ro" in mihomo["volumes"]
     assert "proxia-mihomo-cache:/root/.config/mihomo/proxies" in mihomo["volumes"]
     assert mihomo["ports"] == [
-        "127.0.0.1:${PROXIA_GATEWAY_PORT:-7890}:7890",
+        "${PROXIA_GATEWAY_BIND:-127.0.0.1}:${PROXIA_GATEWAY_PORT:-7890}:7890",
     ]
     assert "proxia-gateway-config" in compose["volumes"]
 
