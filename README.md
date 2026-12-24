@@ -62,3 +62,7 @@ curl -H "Authorization: Bearer change-me" \
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
