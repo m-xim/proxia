@@ -57,6 +57,7 @@ curl -H "Authorization: Bearer change-me" \
   PROXIA_CHECKER_EXTRA_SOCKS5_URLS=https://example.com/socks5.txt
   ```
   Built-in feeds are in [feeds.py](src/proxia/sources/feeds.py); custom adapters implement `ProxyAdapter` in [base.py](src/proxia/sources/base.py).
+- **Expose gateway externally**: set `PROXIA_GATEWAY_BIND=0.0.0.0` in `.env` (defaults to `127.0.0.1`; restrict port `7890` in your firewall).
 - **All settings**: see [docker-compose.yml](docker-compose.yml) and [settings.py](src/proxia/settings.py).
 
 ## Contributing
