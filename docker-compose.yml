@@ -77,7 +77,7 @@ services:
           memory: 256M
     logging: *default-logging
     ports:
-      - "127.0.0.1:${PROXIA_GATEWAY_PORT:-7890}:7890"
+      - "${PROXIA_GATEWAY_BIND:-127.0.0.1}:${PROXIA_GATEWAY_PORT:-7890}:7890"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null --header=\"Authorization: Bearer $${PROXIA_GATEWAY_CONTROLLER_SECRET:-}\" http://127.0.0.1:9090/version || exit 1"]
       interval: 30s
