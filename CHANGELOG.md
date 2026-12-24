@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/m-xim/proxia/compare/proxia-v0.1.1...proxia-v0.1.2) (2026-12-24)
+
+
+### Documentation
+
+* document PROXIA_GATEWAY_BIND in README ([ef21651](https://github.com/m-xim/proxia/commit/ef21651da02b38e3a754d1cb2c6bebaa91a94c4a8fc68c648238070348dca15f))
+
 ## [0.1.1](https://github.com/m-xim/proxia/compare/proxia-v0.1.0...proxia-v0.1.1) (2026-12-24)
 
 
