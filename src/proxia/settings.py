@@ -85,9 +85,9 @@ class GatewaySettings:
     config_path: Path = Path("/var/cache/proxia/gateway/config.yaml")
     password: NoWhitespaceStr = field(default="", repr=False)
     health_url: NonBlankStr = "https://cp.cloudflare.com/generate_204"
-    health_interval_s: PositiveFloat = 30.0
+    health_interval_s: PositiveFloat = 60.0
     health_timeout_ms: HealthTimeoutMs = 5000
-    health_lazy: bool = True
+    health_lazy: bool = False
     max_failed_times: PositiveInt = 2
     strategy: GatewayStrategy = GatewayStrategy.FALLBACK
     route_strategies: dict[str, GatewayStrategy] = field(default_factory=dict)
@@ -107,14 +107,14 @@ class CheckerSettings:
     binary: str = "proxy-scraper-checker"
     work_dir: Path = Path("/var/cache/proxia/checker")
     check_url: str = "https://ipv4.icanhazip.com"
-    timeout_s: PositiveFloat = 5.0
-    connect_timeout_s: PositiveFloat = 3.0
+    timeout_s: PositiveFloat = 8.0
+    connect_timeout_s: PositiveFloat = 4.0
     concurrency: PositiveInt = 256
     fetch_concurrency: PositiveInt = 12
     run_timeout_s: PositiveFloat = 600.0
     max_proxies_per_source: NonNegativeInt = 100000
     max_candidates_per_protocol: NonNegativeInt = 30000
-    max_sources_per_cycle: NonNegativeInt = 25
+    max_sources_per_cycle: NonNegativeInt = 50
     extra_http_urls: UrlList = UrlList(())
     extra_socks5_urls: UrlList = UrlList(())
 
@@ -151,7 +151,7 @@ class UpdaterSettings:
     status_path: Path = Path("/var/cache/proxia/status.json")
     status_max_age_s: PositiveFloat = 900.0
     check_interval_s: PositiveFloat = 90.0
-    scrape_interval_s: PositiveFloat = 900.0
+    scrape_interval_s: PositiveFloat = 600.0
     retry_interval_s: PositiveFloat = 60.0
     max_upstreams_per_profile: PositiveInt = MAX_UPSTREAMS_PER_PROFILE
     low_pool_threshold: NonNegativeInt = 5
@@ -169,7 +169,7 @@ class _RootEnv:
     status_path: Path = Path("/var/cache/proxia/status.json")
     status_max_age_s: PositiveFloat = 900.0
     check_interval_s: PositiveFloat = 90.0
-    scrape_interval_s: PositiveFloat = 900.0
+    scrape_interval_s: PositiveFloat = 600.0
     retry_interval_s: PositiveFloat = 60.0
     max_upstreams: PositiveInt = MAX_UPSTREAMS_PER_PROFILE
     low_pool_threshold: NonNegativeInt = 5

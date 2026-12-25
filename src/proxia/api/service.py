@@ -148,10 +148,13 @@ class ProxyService:
         protocol: ProxyProtocol | None = None,
         anonymity: AnonymityLevel | None = None,
     ) -> list[ValidatedProxy]:
-        return self.pool.candidates(
+        entries = self.pool.candidates(
             country=country,
             profile=profile,
             protocol=protocol,
             anonymity=anonymity,
-            limit=self.pool.max_upstreams_per_profile,
+            limit=self.pool.max_upstreams_per_profile * 2,
         )
+        # Prefer proxies without a fresh failure; fall back to all if none remain.
+        stable = [entry for entry in entries if not self.pool.has_recent_failure(entry.proxy)]
+        return (stable or entries)[: self.pool.max_upstreams_per_profile]

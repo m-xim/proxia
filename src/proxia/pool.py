@@ -22,7 +22,7 @@ from proxia.models import (
 STABILITY_HISTORY_CYCLES = 10
 STABILITY_WINDOW_SIZE = 16
 SMOOTHING_PRIOR = 4.0
-COOLDOWN_FAILURE_THRESHOLD = 3
+COOLDOWN_FAILURE_THRESHOLD = 2
 COOLDOWN_DURATION_S = 180.0
 DOMAIN_QUARANTINE_DURATION_S = 600.0
 DOMAIN_QUARANTINE_MAXSIZE = 16384
@@ -230,6 +230,10 @@ class ProxyPool:
         if record is None or record.cooldown_until <= 0.0:
             return False
         return record.cooldown_until > now
+
+    def has_recent_failure(self, proxy: ProxyAddress) -> bool:
+        record = self.stability.get(str(proxy))
+        return record is not None and record.consecutive_failures > 0
 
     def is_in_cooldown(self, proxy: ProxyAddress) -> bool:
         return self._is_in_cooldown_at(proxy, self.clock())
