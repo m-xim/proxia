@@ -100,7 +100,7 @@ def test_gateway_config_filters_by_country_profile_and_protocol() -> None:
         assert 0 < provider["interval"] <= 900
         health_check = provider["health-check"]
         assert health_check["enable"] is True
-        assert health_check["lazy"] is True
+        assert health_check["lazy"] is False
         assert health_check["expected-status"] == 204
         assert 0 < health_check["interval"] <= 60
         assert 0 < health_check["timeout"] <= 5000
@@ -123,9 +123,9 @@ def test_gateway_config_filters_by_country_profile_and_protocol() -> None:
         assert group["type"] == "fallback"
         assert group["use"] == [provider_name]
         assert group["empty-fallback"] == "REJECT"
-        assert group["lazy"] is True
+        assert group["lazy"] is False
         assert group["expected-status"] == 204
-        assert group["interval"] == 30
+        assert group["interval"] == 60
         assert group["timeout"] == 5000
         assert group["max-failed-times"] == 2
         assert "tolerance" not in group
