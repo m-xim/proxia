@@ -11,12 +11,8 @@ from adaptix import ExtraSkip, P, Retort, name_mapping, validator
 from adaptix.load_error import LoadError
 
 from proxia.models import ProxyProtocol
-from proxia.sources.feeds import (
-    PROTOCOL_ALIASES,
-    SourceFetchResult,
-    fetch_source_outcome,
-    is_global_ipv4,
-)
+from proxia.sources.extraction import PROTOCOL_ALIASES, is_global_ipv4
+from proxia.sources.fetching import SourceFetchResult, fetch_source_outcome
 
 PROXY5_JSON_URL = "https://proxy5.net/assets/data/free-proxies.json"
 
@@ -93,19 +89,8 @@ class Proxy5Feed:
         if not outcome.ok or not outcome.body:
             return [
                 SourceFetchResult(
-                    url=self.url,
-                    expected_protocol=ProxyProtocol.HTTP,
-                    ok=False,
-                    candidates=(),
-                    retry_after_s=outcome.retry_after_s,
+                    self.url, ProxyProtocol.HTTP, ok=False, candidates=(), retry_after_s=outcome.retry_after_s
                 )
             ]
         candidates = tuple(extract_proxy5_proxies(outcome.body, countries=countries))
-        return [
-            SourceFetchResult(
-                url=self.url,
-                expected_protocol=ProxyProtocol.HTTP,
-                ok=True,
-                candidates=candidates,
-            )
-        ]
+        return [SourceFetchResult(self.url, ProxyProtocol.HTTP, ok=True, candidates=candidates)]

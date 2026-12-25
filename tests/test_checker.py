@@ -11,19 +11,18 @@ from factories import make_scraped_item as make_item
 from proxia.classification.rules import ClassificationRules
 from proxia.models import GeoInfo, ProxyAddress, ProxyProtocol
 from proxia.settings import CheckerSettings
-from proxia.sources.feeds import (
-    SourceFetchResult,
-    TextListFeed,
-    extract_global_proxies,
-    extract_structured_json_proxies,
-)
+from proxia.sources.base import HostRateLimitMiddleware, UserAgentMiddleware, make_cached_http_client
+from proxia.sources.extraction import extract_global_proxies, extract_structured_json_proxies
+from proxia.sources.feeds import TextListFeed
+from proxia.sources.fetching import DEFAULT_RATE_LIMIT_COOLDOWN_S, SourceFetchResult, parse_retry_after
 from proxia.sources.parsing import parse_proxy_payload
+from proxia.sources.proxy5 import extract_proxy5_proxies
 from proxia.sources.psc import (
     ProxyScraperCheckerAdapter,
-    build_sources,
     candidate_rank_key,
     render_checker_config,
 )
+from proxia.sources.selection import build_sources
 from proxia.storage.repository import ProxyStorage
 
 
@@ -34,6 +33,7 @@ def test_render_checker_config_uses_countries_and_settings(tmp_path: Path) -> No
         timeout_s=8.0,
         connect_timeout_s=2.5,
         concurrency=64,
+        max_sources_per_cycle=0,
     )
 
     config = tomllib.loads(render_checker_config(settings, ["RU", "kz"]))
@@ -217,7 +217,7 @@ class _StubFeed:
     def __init__(self, items: list[SourceFetchResult]) -> None:
         self._items = items
 
-    async def fetch(self, client, semaphore, *, countries, max_sources_per_cycle, cycle_index, scores):  # noqa: ARG002
+    async def fetch(self, *_args, **_kwargs):
         return list(self._items)
 
 
@@ -346,3 +346,144 @@ def test_extract_structured_json_proxies_supports_rows_format() -> None:
         (ProxyProtocol.HTTP, "8.8.8.8:8080"),
         (ProxyProtocol.SOCKS5, "1.1.1.1:1080"),
     ]
+
+
+def test_build_sources_includes_country_feeds_and_excludes_cooled_down() -> None:
+    proxmint_ru_http = "https://proxmint.com/api/free-proxies?country=ru&protocol=http&format=json"
+    proxmint_ru_socks5 = "https://proxmint.com/api/free-proxies?country=ru&protocol=socks5&format=json"
+    maximilian_kz = "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/countries/kz.txt"
+    sources = build_sources(["RU", "KZ"], cooled_down_urls={proxmint_ru_http})
+    assert proxmint_ru_http not in sources["http"]
+    assert proxmint_ru_socks5 in sources["socks5"]
+    assert maximilian_kz in sources["http"]
+    assert maximilian_kz in sources["socks5"]
+    assert "https://proxmint.com/api/free-proxies?country=kz&protocol=http&format=json" in sources["http"]
+    assert "https://proxmint.com/api/free-proxies?country=kz&protocol=socks5&format=json" in sources["socks5"]
+    assert "https://fp.advanced.name/v1/all/ru/1.json" in sources["http"]
+    assert "https://proxycheck.app/api/v1/public-proxies?page=1&limit=200&country=RU" in sources["socks5"]
+
+
+def test_extract_global_proxies_supports_advfp_and_proxycheck_json() -> None:
+    advfp = '{"items": [{"ip": "8.8.8.8", "port": 8080, "proto": ["http"]}, {"ip": "1.1.1.1", "port": 1080, "proto": ["socks5", "socks4"]}]}'
+    assert extract_global_proxies(advfp, default_protocol=ProxyProtocol.HTTP) == [
+        (ProxyProtocol.HTTP, "8.8.8.8:8080"),
+        (ProxyProtocol.SOCKS5, "1.1.1.1:1080"),
+    ]
+    proxycheck = '{"items": [{"proxy_norm": "https://8.8.8.8:8443"}, {"proxy_norm": "socks5://1.1.1.1:1080"}, {"proxy_norm": "socks4://2.2.2.2:1080"}]}'
+    assert extract_global_proxies(proxycheck, default_protocol=ProxyProtocol.HTTP) == [
+        (ProxyProtocol.HTTP, "8.8.8.8:8443"),
+        (ProxyProtocol.SOCKS5, "1.1.1.1:1080"),
+    ]
+
+
+def test_extract_proxy5_proxies_filters_country_working_and_protocols() -> None:
+    payload = json.dumps(
+        {
+            "results": [
+                {
+                    "ip_address": "8.8.8.8",
+                    "port": 8080,
+                    "country_code": "RU",
+                    "protocols": ["HTTP"],
+                    "is_working": True,
+                },
+                {
+                    "ip_address": "1.1.1.1",
+                    "port": 1080,
+                    "country_code": "ru",
+                    "protocols": ["SOCKS5", "SOCKS4"],
+                    "is_working": True,
+                },
+                {
+                    "ip_address": "9.9.9.9",
+                    "port": 8080,
+                    "country_code": "RU",
+                    "protocols": ["HTTP"],
+                    "is_working": False,
+                },
+                {
+                    "ip_address": "4.4.4.4",
+                    "port": 8080,
+                    "country_code": "US",
+                    "protocols": ["HTTP"],
+                    "is_working": True,
+                },
+                {
+                    "ip_address": "127.0.0.1",
+                    "port": 8080,
+                    "country_code": "RU",
+                    "protocols": ["HTTP"],
+                    "is_working": True,
+                },
+            ]
+        }
+    )
+    assert extract_proxy5_proxies(payload, countries=("RU",)) == [
+        (ProxyProtocol.HTTP, "8.8.8.8:8080"),
+        (ProxyProtocol.SOCKS5, "1.1.1.1:1080"),
+    ]
+
+
+def test_parse_retry_after() -> None:
+    assert parse_retry_after({"Retry-After": "42"}) == 42.0
+    assert parse_retry_after({"retry-after": "99999"}) == 3600.0
+    assert parse_retry_after({}) == DEFAULT_RATE_LIMIT_COOLDOWN_S
+
+
+@pytest.mark.asyncio
+async def test_text_list_feed_records_retry_after_on_429(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def handler(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.readuntil(b"\r\n\r\n")
+        writer.write(
+            b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        )
+        await writer.drain()
+        writer.close()
+
+    server = await asyncio.start_server(handler, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    rate_limited_url = f"http://127.0.0.1:{port}/rl.txt"
+    monkeypatch.setattr(
+        "proxia.sources.feeds.build_sources",
+        lambda *_args, **_kwargs: {"http": (rate_limited_url,), "socks5": ()},
+    )
+    feed = TextListFeed()
+    try:
+        async with zapros.AsyncClient() as client:
+            result = await feed.fetch(
+                client,
+                asyncio.Semaphore(4),
+                countries=("RU",),
+                max_sources_per_cycle=0,
+                cycle_index=0,
+                scores={},
+            )
+    finally:
+        server.close()
+        await server.wait_closed()
+
+    assert len(result) == 1
+    assert result[0].ok is False
+    assert result[0].retry_after_s == 120.0
+
+
+@pytest.mark.asyncio
+async def test_cached_http_client_injects_user_agent_middleware() -> None:
+    seen_ua = ""
+
+    class _RecordingHandler(zapros.AsyncBaseHandler):
+        async def ahandle(self, request: zapros.Request) -> zapros.Response:
+            nonlocal seen_ua
+            seen_ua = request.headers.get("User-Agent", "")
+            return zapros.Response(status=200, content=b"ok")
+
+    client = zapros.AsyncClient(UserAgentMiddleware(HostRateLimitMiddleware(_RecordingHandler())))
+    try:
+        resp = await client.get("https://example.com/list.txt")
+        assert resp.status == 200
+        assert "Mozilla/5.0" in seen_ua
+    finally:
+        await client.aclose()
+
+    cached = make_cached_http_client()
+    await cached.aclose()

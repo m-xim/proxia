@@ -20,15 +20,12 @@ from proxia.classification.rules import ClassificationRules
 from proxia.models import DEFAULT_COUNTRIES, GeoInfo, ProxyProtocol, ValidatedProxy
 from proxia.settings import CheckerSettings
 from proxia.sources.base import USER_AGENT, AdapterError, make_cached_http_client
-from proxia.sources.feeds import (
-    CandidateFeed,
-    SourceFetchResult,
-    TextListFeed,
-    build_sources,
-)
+from proxia.sources.feeds import TextListFeed
+from proxia.sources.fetching import CandidateFeed, SourceFetchResult
 from proxia.sources.geonode import GeonodeFeed
 from proxia.sources.parsing import normalize_countries, parse_proxy_payload
 from proxia.sources.proxy5 import Proxy5Feed
+from proxia.sources.selection import build_sources
 from proxia.storage.repository import ProxyStorage, SourceOutcome
 
 logger: FilteringBoundLogger = structlog.get_logger()

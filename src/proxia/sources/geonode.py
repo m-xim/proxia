@@ -8,11 +8,8 @@ from collections.abc import Set as AbstractSet
 import zapros
 
 from proxia.models import ProxyProtocol
-from proxia.sources.feeds import (
-    SourceFetchResult,
-    extract_structured_json_proxies,
-    fetch_source_outcome,
-)
+from proxia.sources.extraction import extract_structured_json_proxies
+from proxia.sources.fetching import SourceFetchResult, fetch_source_outcome
 
 GEONODE_API_URL = "https://proxylist.geonode.com/api/proxy-list"
 
