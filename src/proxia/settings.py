@@ -114,7 +114,7 @@ class CheckerSettings:
     run_timeout_s: PositiveFloat = 600.0
     max_proxies_per_source: NonNegativeInt = 100000
     max_candidates_per_protocol: NonNegativeInt = 30000
-    max_sources_per_cycle: NonNegativeInt = 0
+    max_sources_per_cycle: NonNegativeInt = 25
     extra_http_urls: UrlList = UrlList(())
     extra_socks5_urls: UrlList = UrlList(())
 

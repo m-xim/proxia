@@ -12,8 +12,10 @@ PROXYSCRAPE_URL = (
     "https://api.proxyscrape.com/v4/free-proxy-list/get"
     "?request=display_proxies&country={country}&protocol={protocol}&proxy_format=protocolipport&format=text"
 )
-GEONODE_API_URL = "https://proxylist.geonode.com/api/proxy-list"
-PROXMINT_API_URL = "https://proxmint.com/api/free-proxies"
+PROXMINT_COUNTRY_URL = "https://proxmint.com/api/free-proxies?country={country}&protocol={protocol}&format=json"
+MAXIMILIANFEIX_COUNTRY = "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/countries/{country}.txt"
+ADVFP_COUNTRY_URL = "https://fp.advanced.name/v1/all/{country}/1.json"
+PROXYCHECK_COUNTRY_URL = "https://proxycheck.app/api/v1/public-proxies?page=1&limit=200&country={country}"
 
 # Curated GitHub proxy lists.
 HTTP_SOURCES: tuple[str, ...] = (
@@ -133,7 +135,6 @@ SOCKS5_SOURCES: tuple[str, ...] = (
 
 # Untyped feeds checked for HTTP and SOCKS5.
 MIXED_SOURCES: tuple[str, ...] = (
-    PROXMINT_API_URL,
     "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/all.txt",
     "https://raw.githubusercontent.com/ProxyHatCom/free-proxy-list/main/proxies/all.txt",
     "https://raw.githubusercontent.com/almroot/proxylist/master/list.txt",

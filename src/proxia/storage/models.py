@@ -16,6 +16,7 @@ class ProxySourceRow(Base):
     fetch_ok: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     fetch_fail: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_checked_at: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    cooldown_until: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
 
 
 class ProxyHistoryRow(Base):

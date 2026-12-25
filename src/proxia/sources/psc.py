@@ -5,6 +5,7 @@ import os
 from collections import defaultdict, deque
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import ExitStack
+from dataclasses import dataclass, field
 from pathlib import Path
 from time import perf_counter, time
 from typing import Protocol
@@ -18,13 +19,38 @@ from structlog.typing import FilteringBoundLogger
 from proxia.classification.rules import ClassificationRules
 from proxia.models import DEFAULT_COUNTRIES, GeoInfo, ProxyProtocol, ValidatedProxy
 from proxia.settings import CheckerSettings
-from proxia.sources.base import AdapterError, make_cached_http_client
-from proxia.sources.feeds import USER_AGENT, CandidateFeed, SourceFetchResult, TextListFeed, build_sources
+from proxia.sources.base import USER_AGENT, AdapterError, make_cached_http_client
+from proxia.sources.feeds import TextListFeed
+from proxia.sources.fetching import CandidateFeed, SourceFetchResult
 from proxia.sources.geonode import GeonodeFeed
 from proxia.sources.parsing import normalize_countries, parse_proxy_payload
+from proxia.sources.proxy5 import Proxy5Feed
+from proxia.sources.selection import build_sources
 from proxia.storage.repository import ProxyStorage, SourceOutcome
 
 logger: FilteringBoundLogger = structlog.get_logger()
+
+
+@dataclass(frozen=True, slots=True)
+class SourceFetchStatus:
+    protocol: str
+    ok: bool
+    retry_after_s: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AggregatedCandidates:
+    per_proto: dict[ProxyProtocol, dict[str, float]]
+    attribution: dict[tuple[ProxyProtocol, str], set[str]]
+    fetch_status: dict[str, SourceFetchStatus]
+
+
+@dataclass(frozen=True, slots=True)
+class PreparedCheckerInputs:
+    http_urls: tuple[str, ...] | None = None
+    socks5_urls: tuple[str, ...] | None = None
+    attribution: dict[tuple[ProxyProtocol, str], set[str]] = field(default_factory=dict)
+    fetch_status: dict[str, SourceFetchStatus] = field(default_factory=dict)
 
 
 def render_checker_config(
@@ -158,6 +184,7 @@ class ProxyScraperCheckerAdapter:
                     extra_socks5_urls=settings.extra_socks5_urls,
                 ),
                 GeonodeFeed(),
+                Proxy5Feed(),
             )
         )
         self._cycle_index = 0
@@ -178,7 +205,13 @@ class ProxyScraperCheckerAdapter:
             await self._owned_client.aclose()
             self._owned_client = None
 
-    async def _fetch_feeds(self, cycle_index: int, scores: Mapping[str, float]) -> list[list[SourceFetchResult]]:
+    async def _fetch_feeds(
+        self,
+        cycle_index: int,
+        scores: Mapping[str, float],
+        *,
+        cooled_down_urls: frozenset[str] = frozenset(),
+    ) -> list[list[SourceFetchResult]]:
         semaphore = asyncio.Semaphore(max(1, self.settings.fetch_concurrency))
         client = self._get_client()
         return list(
@@ -191,6 +224,7 @@ class ProxyScraperCheckerAdapter:
                         max_sources_per_cycle=self.settings.max_sources_per_cycle,
                         cycle_index=cycle_index,
                         scores=scores,
+                        cooled_down_urls=cooled_down_urls,
                     )
                     for feed in self.feeds
                 )
@@ -202,11 +236,9 @@ class ProxyScraperCheckerAdapter:
         known_live: Mapping[ProxyProtocol, list[str]],
         feed_batches: Sequence[Sequence[SourceFetchResult]],
         scores: Mapping[str, float],
-    ) -> tuple[
-        dict[ProxyProtocol, dict[str, float]], dict[tuple[ProxyProtocol, str], set[str]], dict[str, tuple[str, bool]]
-    ]:
+    ) -> AggregatedCandidates:
         attribution: dict[tuple[ProxyProtocol, str], set[str]] = defaultdict(set)
-        fetch_status: dict[str, tuple[str, bool]] = {}
+        fetch_status: dict[str, SourceFetchStatus] = {}
         per_proto: dict[ProxyProtocol, dict[str, float]] = {ProxyProtocol.HTTP: {}, ProxyProtocol.SOCKS5: {}}
 
         for proto, entries in known_live.items():
@@ -215,7 +247,11 @@ class ProxyScraperCheckerAdapter:
 
         for batch in feed_batches:
             for item in batch:
-                fetch_status[item.url] = (item.expected_protocol.value, item.ok)
+                fetch_status[item.url] = SourceFetchStatus(
+                    protocol=item.expected_protocol.value,
+                    ok=item.ok,
+                    retry_after_s=item.retry_after_s,
+                )
                 if not item.ok or not item.candidates:
                     continue
                 source_score = scores.get(item.url, 1.0)
@@ -224,7 +260,7 @@ class ProxyScraperCheckerAdapter:
                     if (current := per_proto[proto].get(hp)) is None or source_score > current:
                         per_proto[proto][hp] = source_score
 
-        return per_proto, attribution, fetch_status
+        return AggregatedCandidates(per_proto=per_proto, attribution=attribution, fetch_status=fetch_status)
 
     def _write_ranked_sources(
         self,
@@ -280,33 +316,32 @@ class ProxyScraperCheckerAdapter:
                 written_urls[proto] = (str(target_file),)
         return written_urls
 
-    async def _prepare_inputs(
-        self,
-        cycle_index: int,
-    ) -> tuple[
-        tuple[str, ...] | None,
-        tuple[str, ...] | None,
-        dict[tuple[ProxyProtocol, str], set[str]],
-        dict[str, tuple[str, bool]],
-    ]:
+    async def _prepare_inputs(self, cycle_index: int) -> PreparedCheckerInputs:
         if self.storage is None:
-            return None, None, {}, {}
+            return PreparedCheckerInputs()
 
+        now = time()
         scores = await self.storage.get_source_scores()
-        known_live = await self.storage.load_known_live(now=time(), max_age_s=self.known_live_max_age_s)
-        feed_batches = await self._fetch_feeds(cycle_index, scores)
-        per_proto, attribution, fetch_status = self._aggregate_candidates(known_live, feed_batches, scores)
-        written_urls = self._write_ranked_sources(per_proto, scores, cycle_index)
+        cooled_down_urls = await self.storage.get_cooled_down_sources(now=now)
+        known_live = await self.storage.load_known_live(now=now, max_age_s=self.known_live_max_age_s)
+        feed_batches = await self._fetch_feeds(cycle_index, scores, cooled_down_urls=cooled_down_urls)
+        aggregated = self._aggregate_candidates(known_live, feed_batches, scores)
+        written_urls = self._write_ranked_sources(aggregated.per_proto, scores, cycle_index)
 
         logger.info(
             "Pre-fetched and deduplicated proxy sources",
             feeds=[feed.name for feed in self.feeds],
-            http_candidates=len(per_proto[ProxyProtocol.HTTP]),
-            socks5_candidates=len(per_proto[ProxyProtocol.SOCKS5]),
+            http_candidates=len(aggregated.per_proto[ProxyProtocol.HTTP]),
+            socks5_candidates=len(aggregated.per_proto[ProxyProtocol.SOCKS5]),
             known_live_http=len(known_live[ProxyProtocol.HTTP]),
             known_live_socks5=len(known_live[ProxyProtocol.SOCKS5]),
         )
-        return written_urls[ProxyProtocol.HTTP], written_urls[ProxyProtocol.SOCKS5], attribution, fetch_status
+        return PreparedCheckerInputs(
+            http_urls=written_urls[ProxyProtocol.HTTP],
+            socks5_urls=written_urls[ProxyProtocol.SOCKS5],
+            attribution=aggregated.attribution,
+            fetch_status=aggregated.fetch_status,
+        )
 
     @staticmethod
     def _open_optional_mmdb(stack: ExitStack, path: Path) -> maxminddb.Reader | None:
@@ -347,18 +382,23 @@ class ProxyScraperCheckerAdapter:
     async def _record_yields(
         self,
         validated: Sequence[ValidatedProxy],
-        attribution: Mapping[tuple[ProxyProtocol, str], set[str]],
-        fetch_status: Mapping[str, tuple[str, bool]],
+        inputs: PreparedCheckerInputs,
     ) -> None:
-        if self.storage is None or not fetch_status:
+        if self.storage is None or not inputs.fetch_status:
             return
         yields_by_url: dict[str, int] = defaultdict(int)
         for item in validated:
-            for url in attribution.get((item.proxy.protocol, item.proxy.host_port), ()):
+            for url in inputs.attribution.get((item.proxy.protocol, item.proxy.host_port), ()):
                 yields_by_url[url] += 1
         outcomes = [
-            SourceOutcome(url=url, protocol=proto, ok=ok, live_yield=yields_by_url.get(url, 0))
-            for url, (proto, ok) in fetch_status.items()
+            SourceOutcome(
+                url=url,
+                protocol=status.protocol,
+                ok=status.ok,
+                live_yield=yields_by_url.get(url, 0),
+                retry_after_s=status.retry_after_s,
+            )
+            for url, status in inputs.fetch_status.items()
         ]
         await self.storage.record_source_outcomes(outcomes, now=time())
 
@@ -369,15 +409,15 @@ class ProxyScraperCheckerAdapter:
         work_dir = self.settings.work_dir
         work_dir.mkdir(parents=True, exist_ok=True)
 
-        http_urls, socks5_urls, attribution, fetch_status = await self._prepare_inputs(cycle_index)
+        inputs = await self._prepare_inputs(cycle_index)
         config_path = work_dir / "config.toml"
         config_path.write_text(
             render_checker_config(
                 self.settings,
                 self.countries,
                 cycle_index=cycle_index,
-                http_urls=http_urls,
-                socks5_urls=socks5_urls,
+                http_urls=inputs.http_urls,
+                socks5_urls=inputs.socks5_urls,
             ),
             encoding="utf-8",
         )
@@ -390,7 +430,7 @@ class ProxyScraperCheckerAdapter:
             raise AdapterError(f"cannot read proxy-scraper-checker output: {exc}") from exc
 
         validated = parse_proxy_payload(payload, countries=self.countries, source=self.name)
-        await self._record_yields(validated, attribution, fetch_status)
+        await self._record_yields(validated, inputs)
         logger.info(
             "Proxy checks completed",
             adapter=self.name,

@@ -139,3 +139,26 @@ async def test_storage_resets_schema_when_user_version_changes(tmp_path: Path) -
         assert "proxies" in tables
     finally:
         await storage.close()
+
+
+@pytest.mark.asyncio
+async def test_storage_source_rate_limit_cooldown_preserves_score(storage: ProxyStorage) -> None:
+    url = "https://limited.example/proxies.json"
+    await storage.record_source_outcomes(
+        [SourceOutcome(url=url, protocol="http", ok=True, live_yield=20)],
+        now=1000.0,
+    )
+    await storage.record_source_outcomes(
+        [SourceOutcome(url=url, protocol="http", ok=False, live_yield=0, retry_after_s=300.0)],
+        now=1100.0,
+    )
+    scores = await storage.get_source_scores()
+    assert scores[url] == 20.0
+    assert url in await storage.get_cooled_down_sources(now=1200.0)
+    assert url not in await storage.get_cooled_down_sources(now=1500.0)
+
+    await storage.record_source_outcomes(
+        [SourceOutcome(url=url, protocol="http", ok=True, live_yield=10)],
+        now=1500.0,
+    )
+    assert url not in await storage.get_cooled_down_sources(now=1500.0)
