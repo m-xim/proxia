@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.5](https://github.com/m-xim/proxia/compare/proxia-v0.1.4...proxia-v0.1.5) (2026-12-25)
+
+
+### Bug Fixes
+
+* **gateway:** improve upstream stability and widen proxy pool ([7f77df1](https://github.com/m-xim/proxia/commit/7f77df1dee7fd95e322f3f8b1750944cbe00ddc1f0d3afa909b11fce7dc3addb))
+* **gateway:** improve upstream stability and widen proxy pool ([9f8a594](https://github.com/m-xim/proxia/commit/9f8a59441a540e7a0d44fa5c8d6863d55a884c35bc14a128cc77fbe86467eb51))
+
 ## [0.1.4](https://github.com/m-xim/proxia/compare/proxia-v0.1.3...proxia-v0.1.4) (2026-12-25)
 
 
