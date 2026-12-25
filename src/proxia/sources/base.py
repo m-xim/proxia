@@ -6,11 +6,52 @@ from typing import Protocol
 import hishel
 import structlog
 import zapros
+from aiolimiter import AsyncLimiter
+from fake_useragent import UserAgent
 from structlog.typing import FilteringBoundLogger
 
 from proxia.models import ProxyAddress, ValidatedProxy
 
 logger: FilteringBoundLogger = structlog.get_logger()
+
+USER_AGENT = UserAgent().chrome
+
+
+class UserAgentMiddleware(zapros.AsyncBaseMiddleware):
+    def __init__(self, next_handler: zapros.AsyncBaseHandler, *, user_agent: UserAgent | None = None) -> None:
+        self.async_next = next_handler
+        self.user_agent = user_agent or UserAgent()
+
+    async def ahandle(self, request: zapros.Request) -> zapros.Response:
+        current = request.headers.get("User-Agent", "")
+        if not current or current.startswith("python-zapros"):
+            request.headers["User-Agent"] = self.user_agent.chrome
+        return await self.async_next.ahandle(request)
+
+
+class HostRateLimitMiddleware(zapros.AsyncBaseMiddleware):
+    def __init__(
+        self,
+        next_handler: zapros.AsyncBaseHandler,
+        *,
+        max_rate: float = 2.0,
+        time_period: float = 1.0,
+    ) -> None:
+        self.async_next = next_handler
+        self.max_rate = max_rate
+        self.time_period = time_period
+        self.limiters: dict[str, AsyncLimiter] = {}
+
+    async def ahandle(self, request: zapros.Request) -> zapros.Response:
+        host = (request.url.host or "").lower()
+        if not host:
+            return await self.async_next.ahandle(request)
+        limiter = self.limiters.get(host)
+        if limiter is None:
+            limiter = AsyncLimiter(self.max_rate, self.time_period)
+            self.limiters[host] = limiter
+        async with limiter:
+            return await self.async_next.ahandle(request)
 
 
 def make_cached_http_client(
@@ -23,15 +64,17 @@ def make_cached_http_client(
         cache_path.parent.mkdir(parents=True, exist_ok=True)
     storage = hishel.AsyncSqliteStorage(database_path=str(cache_path) if cache_path is not None else ":memory:")
     return zapros.AsyncClient(
-        zapros.CacheMiddleware(
-            zapros.RetryMiddleware(
-                zapros.AsyncStdNetworkHandler(),
-                max_attempts=max_attempts,
-                backoff_factor=backoff_factor,
-                backoff_jitter=backoff_factor,
+        UserAgentMiddleware(
+            zapros.CacheMiddleware(
+                zapros.RetryMiddleware(
+                    HostRateLimitMiddleware(zapros.AsyncStdNetworkHandler()),
+                    max_attempts=max_attempts,
+                    backoff_factor=backoff_factor,
+                    backoff_jitter=backoff_factor,
+                ),
+                storage=storage,
+                rfc=True,
             ),
-            storage=storage,
-            rfc=True,
         ),
     )
 

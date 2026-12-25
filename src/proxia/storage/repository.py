@@ -14,7 +14,7 @@ from proxia.storage.models import Base, DomainStabilityRow, ProxyHistoryRow, Pro
 
 EMA_ALPHA = 0.3
 MAX_CONSECUTIVE_FAILURES = 15
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +23,7 @@ class SourceOutcome:
     protocol: str
     ok: bool
     live_yield: int
+    retry_after_s: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,29 +125,48 @@ class ProxyStorage:
             rows = (await session.execute(select(ProxySourceRow))).scalars().all()
             return {row.url: float(row.score) for row in rows}
 
+    async def get_cooled_down_sources(self, *, now: float) -> frozenset[str]:
+        async with self._require_session()() as session:
+            rows = (
+                (await session.execute(select(ProxySourceRow).where(ProxySourceRow.cooldown_until > now)))
+                .scalars()
+                .all()
+            )
+            return frozenset(row.url for row in rows)
+
     async def record_source_outcomes(self, outcomes: Sequence[SourceOutcome], now: float) -> None:
         if not outcomes:
             return
         async with self._require_session()() as session, session.begin():
             existing = {row.url: row for row in (await session.execute(select(ProxySourceRow))).scalars().all()}
             for item in outcomes:
+                cooldown_until = now + item.retry_after_s if item.retry_after_s is not None else 0.0
                 row = existing.get(item.url)
                 if row is None:
+                    initial_score = (
+                        1.0 if item.retry_after_s is not None else (float(item.live_yield) if item.ok else 0.5)
+                    )
                     session.add(
                         ProxySourceRow(
                             url=item.url,
                             protocol=item.protocol,
-                            score=float(item.live_yield) if item.ok else 0.5,
+                            score=initial_score,
                             last_yield=item.live_yield,
                             fetch_ok=int(item.ok),
                             fetch_fail=int(not item.ok),
                             last_checked_at=now,
+                            cooldown_until=cooldown_until,
                         )
                     )
                     continue
-                target_score = float(item.live_yield) if item.ok else 0.0
                 row.protocol = item.protocol
-                row.score = round((1.0 - EMA_ALPHA) * row.score + EMA_ALPHA * target_score, 4)
+                if item.retry_after_s is not None:
+                    row.cooldown_until = cooldown_until
+                else:
+                    target_score = float(item.live_yield) if item.ok else 0.0
+                    row.score = round((1.0 - EMA_ALPHA) * row.score + EMA_ALPHA * target_score, 4)
+                    if item.ok:
+                        row.cooldown_until = 0.0
                 row.last_yield = item.live_yield
                 row.fetch_ok += int(item.ok)
                 row.fetch_fail += int(not item.ok)
