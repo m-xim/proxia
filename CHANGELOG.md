@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.4](https://github.com/m-xim/proxia/compare/proxia-v0.1.3...proxia-v0.1.4) (2026-12-25)
+
+
+### Features
+
+* **sources:** add proxy5, proxmint, maximilianfeix, advfp, and proxycheck feeds ([ad755bd](https://github.com/m-xim/proxia/commit/ad755bdcc947d598fd88ce511118731da863e7f6031f90e676f5926dc0d1cac3))
+* **sources:** add UA/rate-limit middleware and 429 Retry-After cooldowns ([d24a17f](https://github.com/m-xim/proxia/commit/d24a17fb650526cd60f0042981edac1133363219aa844906a2c80d248e55f575))
+* **sources:** expand proxy feeds, add 429 cooldowns, and optimize parsing ([cabaf15](https://github.com/m-xim/proxia/commit/cabaf1561c4273b0b796db586523abc0514ac01411e35eefe3188cc0e248d1f8))
+
+
+### Performance Improvements
+
+* **sources:** optimize proxy extraction with orjson/adaptix and split feeds module ([ff43782](https://github.com/m-xim/proxia/commit/ff43782c0e98b36b9df8e05e5234b75a2728209874d1f653d2fa1734e0f2098f))
+
 ## [0.1.3](https://github.com/m-xim/proxia/compare/proxia-v0.1.2...proxia-v0.1.3) (2026-12-24)
 
 
