@@ -3,12 +3,18 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping
+from collections.abc import Set as AbstractSet
 
 import zapros
 
 from proxia.models import ProxyProtocol
-from proxia.sources.catalog import GEONODE_API_URL
-from proxia.sources.feeds import SourceFetchResult, extract_structured_json_proxies, fetch_source_text
+from proxia.sources.feeds import (
+    SourceFetchResult,
+    extract_structured_json_proxies,
+    fetch_source_outcome,
+)
+
+GEONODE_API_URL = "https://proxylist.geonode.com/api/proxy-list"
 
 
 class GeonodeFeed:
@@ -39,20 +45,31 @@ class GeonodeFeed:
         expected_protocol: ProxyProtocol,
         country: str | None = None,
         protocols: str | None = None,
+        cooled_down_urls: AbstractSet[str] = frozenset(),
     ) -> list[SourceFetchResult]:
         results: list[SourceFetchResult] = []
         for page in range(1, self.max_pages + 1):
             url = self._build_url(page=page, country=country, protocols=protocols)
-            _, ok, body = await fetch_source_text(client, semaphore, url)
-            if not ok or not body:
-                results.append(SourceFetchResult(url=url, expected_protocol=expected_protocol, ok=False, candidates=()))
+            if url in cooled_down_urls:
                 break
-            candidates = tuple(extract_structured_json_proxies(body, default_protocol=expected_protocol))
+            outcome = await fetch_source_outcome(client, semaphore, url)
+            if not outcome.ok or not outcome.body:
+                results.append(
+                    SourceFetchResult(
+                        url=url,
+                        expected_protocol=expected_protocol,
+                        ok=False,
+                        candidates=(),
+                        retry_after_s=outcome.retry_after_s,
+                    )
+                )
+                break
+            candidates = tuple(extract_structured_json_proxies(outcome.body, default_protocol=expected_protocol))
             results.append(
                 SourceFetchResult(url=url, expected_protocol=expected_protocol, ok=True, candidates=candidates)
             )
             try:
-                raw_data = json.loads(body).get("data")
+                raw_data = json.loads(outcome.body).get("data")
             except ValueError:
                 break
             if not isinstance(raw_data, list) or len(raw_data) < self.page_limit:
@@ -68,14 +85,33 @@ class GeonodeFeed:
         max_sources_per_cycle: int,  # noqa: ARG002
         cycle_index: int,  # noqa: ARG002
         scores: Mapping[str, float],  # noqa: ARG002
+        cooled_down_urls: AbstractSet[str] = frozenset(),
     ) -> list[SourceFetchResult]:
         jobs = [
             *(
-                self._fetch_series(client, semaphore, expected_protocol=ProxyProtocol.HTTP, country=country)
+                self._fetch_series(
+                    client,
+                    semaphore,
+                    expected_protocol=ProxyProtocol.HTTP,
+                    country=country,
+                    cooled_down_urls=cooled_down_urls,
+                )
                 for country in countries
             ),
-            self._fetch_series(client, semaphore, expected_protocol=ProxyProtocol.HTTP, protocols="http,https"),
-            self._fetch_series(client, semaphore, expected_protocol=ProxyProtocol.SOCKS5, protocols="socks5"),
+            self._fetch_series(
+                client,
+                semaphore,
+                expected_protocol=ProxyProtocol.HTTP,
+                protocols="http,https",
+                cooled_down_urls=cooled_down_urls,
+            ),
+            self._fetch_series(
+                client,
+                semaphore,
+                expected_protocol=ProxyProtocol.SOCKS5,
+                protocols="socks5",
+                cooled_down_urls=cooled_down_urls,
+            ),
         ]
         nested = await asyncio.gather(*jobs)
         return [item for group in nested for item in group]

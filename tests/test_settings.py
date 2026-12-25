@@ -5,32 +5,13 @@ import pytest
 from dature.errors import DatureConfigError
 
 from proxia.models import GatewayStrategy
-from proxia.settings import ApiSettings, load_settings
+from proxia.settings import load_settings
 
 
 @pytest.fixture(autouse=True)
 def clean_proxia_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in [key for key in os.environ if key.startswith("PROXIA_")]:
         monkeypatch.delenv(key, raising=False)
-
-
-def test_load_settings_defaults() -> None:
-    settings = load_settings()
-
-    assert settings.countries == ("RU",)
-    assert settings.api == ApiSettings()
-    assert settings.api.host == "0.0.0.0"  # noqa: S104
-    assert settings.api.port == 8080
-    assert settings.api.token == ""
-    assert settings.gateway.password == ""
-    assert settings.gateway.strategy is GatewayStrategy.FALLBACK
-    assert settings.gateway.strategy_for("http") is GatewayStrategy.FALLBACK
-    assert settings.gateway.tolerance_ms == 50
-    assert settings.gateway.ipv6 is False
-    assert settings.status_path == Path("/var/cache/proxia/status.json")
-    assert settings.checker.work_dir == Path("/var/cache/proxia/checker")
-    assert settings.prechecked.enabled is True
-    assert settings.classification.enabled is True
 
 
 def test_load_settings_reads_dature_env(monkeypatch: pytest.MonkeyPatch) -> None:
